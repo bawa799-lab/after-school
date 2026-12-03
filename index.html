@@ -1,0 +1,381 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>AFTER SCHOOL</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #000;
+  color: white;
+  font-family: Arial, sans-serif;
+  touch-action: none;
+}
+canvas { display: block; }
+#menu {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(#202320,#000);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+}
+h1 {
+  color: #c8c3b6;
+  letter-spacing: 7px;
+  font-size: 38px;
+  text-align: center;
+}
+button {
+  background: #181818cc;
+  color: white;
+  border: 1px solid #777;
+  padding: 16px;
+  border-radius: 8px;
+  touch-action: none;
+}
+#start {
+  background: #651e1e;
+  letter-spacing: 3px;
+}
+#hud {
+  position: fixed;
+  top: 25px;
+  left: 20px;
+  font-size: 12px;
+  letter-spacing: 2px;
+  pointer-events: none;
+}
+#joystick {
+  position: fixed;
+  bottom: 35px;
+  left: 25px;
+  width: 120px;
+  height: 120px;
+  border: 1px solid #ffffff55;
+  border-radius: 50%;
+  background: #ffffff0b;
+}
+#stick {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+  left: 35px;
+  top: 35px;
+  border-radius: 50%;
+  background: #ffffff55;
+  pointer-events: none;
+}
+#flash {
+  position: fixed;
+  right: 25px;
+  bottom: 35px;
+}
+#crosshair {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffffff99;
+  pointer-events: none;
+}
+</style>
+</head>
+<body>
+<div id="menu">
+  <h1>AFTER SCHOOL</h1>
+  <p>Everyone left. Something stayed.</p>
+  <button id="start">ENTER SCHOOL</button>
+  <p style="color:#777;font-size:12px">
+    CHAPTER ONE — PROTOTYPE
+  </p>
+</div>
+<div id="hud">12:03 AM<br>FIND A WAY OUT</div>
+<div id="crosshair"></div>
+<div id="joystick"><div id="stick"></div></div>
+<button id="flash">FLASHLIGHT</button>
+
+<script type="module">
+import * as THREE from
+'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050606);
+scene.fog = new THREE.FogExp2(0x080909, 0.045);
+
+const camera = new THREE.PerspectiveCamera(
+  75, innerWidth / innerHeight, 0.1, 100
+);
+camera.position.set(0, 1.65, 3);
+camera.rotation.order = 'YXZ';
+
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.AmbientLight(0x87919a, 0.32));
+
+function texture(base) {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = base;
+  ctx.fillRect(0,0,256,256);
+  for(let i=0;i<10000;i++){
+    ctx.fillStyle = Math.random() > .5
+      ? 'rgba(0,0,0,.07)'
+      : 'rgba(255,255,255,.04)';
+    ctx.fillRect(
+      Math.random()*256,
+      Math.random()*256,
+      Math.random()*8+1,
+      Math.random()*8+1
+    );
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const wall = new THREE.MeshStandardMaterial({
+  map: texture('#77786a'), roughness: .95
+});
+const floor = new THREE.MeshStandardMaterial({
+  map: texture('#494944'), roughness: .8
+});
+const wood = new THREE.MeshStandardMaterial({
+  map: texture('#70513b'), roughness: .85
+});
+const metal = new THREE.MeshStandardMaterial({
+  color: 0x353b39, metalness: .4, roughness: .65
+});
+const board = new THREE.MeshStandardMaterial({
+  color: 0x162b23, roughness: 1
+});
+const obstacles = [];
+
+function box(x,y,z,w,h,d,mat,solid=false){
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(w,h,d), mat
+  );
+  mesh.position.set(x,y,z);
+  scene.add(mesh);
+  if(solid) obstacles.push({
+    x,z,w:w/2,d:d/2
+  });
+  return mesh;
+}
+
+// Classroom
+box(0,-.1,0,10,.2,10,floor);
+box(0,3.2,0,10,.2,10,wall);
+box(-5,1.6,0,.2,3.2,10,wall,true);
+box(5,1.6,0,.2,3.2,10,wall,true);
+box(0,1.6,5,10,3.2,.2,wall,true);
+
+// Door opening
+box(-3,1.6,-5,4,3.2,.2,wall,true);
+box(3,1.6,-5,4,3.2,.2,wall,true);
+box(0,2.85,-5,2,.7,.2,wall);
+
+// Corridor
+box(0,-.1,-17.5,4,.2,25,floor);
+box(0,3.2,-17.5,4,.2,25,wall);
+box(-2,1.6,-17.5,.2,3.2,25,wall,true);
+box(2,1.6,-17.5,.2,3.2,25,wall,true);
+box(0,1.6,-30,4,3.2,.2,wall,true);
+
+// Blackboard
+box(0,1.9,4.85,5,1.4,.1,board);
+
+// Student desks
+for(let row=0;row<3;row++){
+  for(let col=0;col<2;col++){
+    const x = col===0 ? -2.8 : 2.8;
+    const z = -2.8 + row*2.2;
+
+    box(x,.8,z,1.4,.1,.8,wood,true);
+
+    for(const dx of [-.55,.55]){
+      for(const dz of [-.28,.28]){
+        box(x+dx,.38,z+dz,.07,.76,.07,metal);
+      }
+    }
+
+    box(x,.45,z-.8,.65,.1,.65,wood,true);
+    box(x,.85,z-1.1,.65,.7,.08,wood);
+    for(const dx of [-.24,.24]){
+      for(const dz of [-.24,.24]){
+        box(x+dx,.22,z-.8+dz,.05,.44,.05,metal);
+      }
+    }
+  }
+}
+
+// School lockers
+for(let i=0;i<10;i++){
+  const z = -7-i*2;
+  box(-1.65,1,z,.55,2,.85,metal,true);
+  box(-1.35,1,z,.06,.06,.12,wood);
+  for(let j=0;j<3;j++){
+    box(-1.36,1.65-j*.09,z,.02,.025,.5,board);
+  }
+}
+
+// Ceiling lights
+const lights = [];
+const glow = new THREE.MeshBasicMaterial({
+  color: 0xc5d0b8
+});
+for(const z of [0,-9,-16,-23,-28]){
+  box(0,3.05,z,.22,.07,1.5,glow);
+  const light = new THREE.PointLight(
+    0xc5d0b8, 13, 11, 2
+  );
+  light.position.set(0,2.8,z);
+  scene.add(light);
+  lights.push(light);
+}
+
+// Flashlight
+const flashlight = new THREE.SpotLight(
+  0xfff0ce, 65, 24, Math.PI/6, .65, 1.5
+);
+camera.add(flashlight);
+flashlight.position.set(.15,-.12,0);
+flashlight.target.position.set(0,0,-10);
+camera.add(flashlight.target);
+scene.add(camera);
+
+document.getElementById('flash').onclick=()=>{
+  flashlight.visible = !flashlight.visible;
+};
+
+let started = false;
+let yaw = 0, pitch = 0;
+let mx = 0, mz = 0;
+const keys = {};
+
+document.getElementById('start').onclick=()=>{
+  started = true;
+  document.getElementById('menu').style.display='none';
+};
+
+addEventListener('keydown',e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(e.key.toLowerCase()==='f' && !e.repeat)
+    flashlight.visible=!flashlight.visible;
+});
+addEventListener('keyup',e=>{
+  keys[e.key.toLowerCase()]=false;
+});
+
+const joy = document.getElementById('joystick');
+const stick = document.getElementById('stick');
+
+function joystick(e){
+  const r=joy.getBoundingClientRect();
+  let x=e.clientX-r.left-r.width/2;
+  let y=e.clientY-r.top-r.height/2;
+  const len=Math.hypot(x,y);
+  if(len>40){x*=40/len;y*=40/len;}
+  mx=x/40;
+  mz=y/40;
+  stick.style.transform=`translate(${x}px,${y}px)`;
+}
+joy.onpointerdown=e=>{
+  joy.setPointerCapture(e.pointerId);
+  joystick(e);
+};
+joy.onpointermove=e=>{
+  if(joy.hasPointerCapture(e.pointerId))joystick(e);
+};
+joy.onpointerup=joy.onpointercancel=()=>{
+  mx=mz=0;
+  stick.style.transform='none';
+};
+
+let look=null;
+renderer.domElement.onpointerdown=e=>{
+  if(!started)return;
+  look={x:e.clientX,y:e.clientY};
+  renderer.domElement.setPointerCapture(e.pointerId);
+};
+renderer.domElement.onpointermove=e=>{
+  if(!look)return;
+  yaw-=(e.clientX-look.x)*.004;
+  pitch-=(e.clientY-look.y)*.004;
+  pitch=Math.max(-1.2,Math.min(1.2,pitch));
+  look={x:e.clientX,y:e.clientY};
+};
+renderer.domElement.onpointerup=
+renderer.domElement.onpointercancel=()=>look=null;
+
+function blocked(x,z){
+  const r=.25;
+  const room=Math.abs(x)<4.75 &&
+    z>-4.85 && z<4.75;
+  const hall=Math.abs(x)<1.75 &&
+    z>-29.75 && z<=-4.85;
+  if(!room&&!hall)return true;
+  return obstacles.some(o=>
+    Math.abs(x-o.x)<o.w+r &&
+    Math.abs(z-o.z)<o.d+r
+  );
+}
+
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),.05);
+  const t=clock.elapsedTime;
+
+  if(started){
+    camera.rotation.set(pitch,yaw,0);
+
+    let x=mx+(keys.d?1:0)-(keys.a?1:0);
+    let z=mz+(keys.s?1:0)-(keys.w?1:0);
+    const length=Math.hypot(x,z);
+    if(length>1){x/=length;z/=length;}
+
+    const speed=2.7*dt;
+    const dx=(x*Math.cos(yaw)+z*Math.sin(yaw))*speed;
+    const dz=(-x*Math.sin(yaw)+z*Math.cos(yaw))*speed;
+
+    if(!blocked(camera.position.x+dx,camera.position.z))
+      camera.position.x+=dx;
+    if(!blocked(camera.position.x,camera.position.z+dz))
+      camera.position.z+=dz;
+
+    camera.position.y=1.65+
+      Math.sin(t*9)*.025*Math.min(length,1);
+  }
+
+  lights[2].intensity =
+    Math.sin(t*17)>.85 ? 1 : 12;
+
+  renderer.render(scene,camera);
+}
+animate();
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
